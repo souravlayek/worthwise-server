@@ -1,0 +1,103 @@
+import { MongoClient, ObjectId, Db } from 'mongodb';
+
+// MongoDB client instance
+let client: MongoClient | null = null;
+let db: Db | null = null;
+
+// Collection names
+export const COLLECTIONS = {
+  TRANSACTIONS: 'transactions',
+  ACCOUNTS: 'accounts',
+  CATEGORIES: 'categories',
+  BUDGETS: 'budgets',
+  BUDGET_ITEMS: 'budget_items',
+  PROJECTS: 'projects',
+  EMIS: 'emis',
+  DEVICES: 'devices',
+  SYNC_LOGS: 'sync_logs',
+} as const;
+
+// Get collection name by entity type
+export function getCollectionName(entityType: string): string {
+  switch (entityType) {
+    case 'transaction':
+      return COLLECTIONS.TRANSACTIONS;
+    case 'account':
+      return COLLECTIONS.ACCOUNTS;
+    case 'category':
+      return COLLECTIONS.CATEGORIES;
+    case 'budget':
+      return COLLECTIONS.BUDGETS;
+    case 'budgetItem':
+      return COLLECTIONS.BUDGET_ITEMS;
+    case 'project':
+      return COLLECTIONS.PROJECTS;
+    case 'emi':
+      return COLLECTIONS.EMIS;
+    default:
+      throw new Error(`Unknown entity type: ${entityType}`);
+  }
+}
+
+// Initialize MongoDB connection
+export async function connectToDatabase(uri: string): Promise<void> {
+  if (db) {
+    return;
+  }
+
+  try {
+    client = new MongoClient(uri);
+    await client.connect();
+    db = client.db(process.env.DATABASE_NAME);
+    console.log('MongoDB connected successfully');
+  } catch (error) {
+    console.error('MongoDB connection error:', error);
+    throw error;
+  }
+}
+
+// Get database instance
+export function getDb(): any {
+  if (!db) {
+    throw new Error('Database not initialized. Call connectToDatabase first.');
+  }
+  return db;
+}
+
+// Get MongoDB client
+export function getClient(): MongoClient | null {
+  return client;
+}
+
+// Close database connection
+export async function closeDatabase(): Promise<void> {
+  if (client) {
+    await client.close();
+    client = null;
+    db = null;
+  }
+}
+
+// Device document type
+export interface DeviceDocument {
+  _id: string;
+  deviceId: string;
+  apiKeyHash: string;
+  name?: string;
+  lastSyncTime?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Sync log document type
+export interface SyncLogDocument {
+  _id?: ObjectId;
+  deviceId: string;
+  operation: 'push' | 'pull' | 'full';
+  entityType?: string;
+  entityId?: string;
+  timestamp: Date;
+  success: boolean;
+  error?: string;
+  changesCount?: number;
+}
