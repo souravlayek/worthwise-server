@@ -20,9 +20,23 @@ cp .env.example .env
 ```
 
 3. Edit `.env` and configure:
-- `MONGODB_URI`: Your MongoDB connection string
-- `API_KEY_SECRET`: A secure random string for API key hashing
-- `PORT`: Server port (default: 3000)
+
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PORT` | Server port | `3000` |
+| `NODE_ENV` | Environment | `development` |
+| `MONGODB_URI` | MongoDB connection string | `mongodb://localhost:27017/worthwise` |
+| `DATABASE_NAME` | Database name | `worthwise` |
+| `API_KEY_SECRET` | Master key for device auth | *(required)* |
+| `RATE_LIMIT_MAX` | Max requests per window | `100` |
+| `RATE_LIMIT_WINDOW` | Rate limit window (ms) | `60000` |
+| `LOG_LEVEL` | Log level (`info`, `debug`) | `info` |
+
+**Generate secure API key:**
+```bash
+openssl rand -hex 32
+```
 
 ## Development
 
@@ -40,137 +54,78 @@ bun run start
 
 ## API Endpoints
 
-### Health Check
-```
-GET /api/health
-```
-Response:
-```json
-{
-  "status": "ok",
-  "version": "1.0.0",
-  "timestamp": "2024-03-07T10:00:00.000Z",
-  "uptime": 123.45
-}
-```
-
-### Authentication
-
-#### Validate API Key
-```
-POST /api/auth/validate
-Content-Type: application/json
-
-{
-  "apiKey": "your-api-key"
-}
-```
-
-#### Register Device
-```
-POST /api/auth/register
-Content-Type: application/json
-
-{
-  "deviceId": "unique-device-id",
-  "apiKey": "your-secure-api-key",
-  "name": "My Phone"
-}
-```
-
-### Sync Operations
-
-#### Push Changes
-```
-POST /api/sync/push
-X-API-Key: your-api-key
-Content-Type: application/json
-
-{
-  "deviceId": "device-id",
-  "changes": [
-    {
-      "entityType": "transaction",
-      "entityId": "txn_123",
-      "operation": "create",
-      "payload": { "amount": 1000, "purpose": "Lunch" },
-      "timestamp": 1709856000000
-    }
-  ]
-}
-```
-
-#### Pull Changes
-```
-GET /api/sync/pull?deviceId=device-id&since=1709856000000
-X-API-Key: your-api-key
-```
-
-#### Full Sync
-```
-POST /api/sync/full
-X-API-Key: your-api-key
-Content-Type: application/json
-
-{
-  "deviceId": "device-id",
-  "lastSyncTime": 1709856000000,
-  "changes": [...]
-}
-```
-
-## Rate Limiting
-
-- Default: 100 requests per minute per device
-- Configured via `RATE_LIMIT_MAX` and `RATE_LIMIT_WINDOW` environment variables
-- Rate limit headers included in responses:
-  - `X-RateLimit-Limit`: Maximum requests allowed
-  - `X-RateLimit-Remaining`: Requests remaining
-  - `X-RateLimit-Reset`: Unix timestamp when limit resets
-
-## Security
-
-- API key authentication required for all sync operations
-- API keys are hashed with bcrypt before storage
-- CORS enabled for cross-origin requests
-- Secure headers added to all responses
-
-## Database Collections
-
-The server creates and uses the following MongoDB collections:
-
-- `transactions` - Transaction records
-- `accounts` - Account records
-- `categories` - Category records
-- `budgets` - Budget records
-- `budget_items` - Budget item records
-- `projects` - Project records
-- `emis` - EMI records
-- `devices` - Registered devices with API keys
-- `sync_logs` - Audit log of sync operations
+Use this [Postman Collection](./Worthwise%20API.postman_collection.json) for testing all endpoints.
 
 ## Deployment
 
-### Docker (Optional)
+### Docker Compose
 
-Create a `Dockerfile`:
-```dockerfile
-FROM oven/bun:1
-WORKDIR /app
-COPY package.json bun.lockb ./
-RUN bun install --frozen-lockfile
-COPY . .
-EXPOSE 3000
-CMD ["bun", "run", "start"]
-```
+Two configurations available:
 
-### Environment Variables for Production
+#### Approach 1: External MongoDB
+
+Use when you have existing MongoDB (local, Atlas, etc.):
 
 ```bash
+# Configure your MongoDB URI in .env
+echo "MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/worthwise" >> .env
+
+# Start server
+docker-compose -f docker-compose.yml up -d
+
+# View logs
+docker-compose -f docker-compose.yml logs -f
+```
+
+#### Approach 2: Full Stack (Server + MongoDB)
+
+Self-contained deployment:
+
+```bash
+# Start both server and MongoDB
+docker-compose -f docker-compose.full.yml up -d
+
+# View logs
+docker-compose -f docker-compose.full.yml logs -f
+
+# Stop
+docker-compose -f docker-compose.full.yml down
+```
+
+**Services:**
+| Service | Port | Description |
+|---------|------|-------------|
+| worthwise-server | 3000 | API server |
+| mongo | 27017 | MongoDB 7 with persistent volume |
+
+### Manual Docker
+
+```bash
+# Build image
+docker build -t worthwise-server .
+
+# Run with external MongoDB
+docker run -d \
+  -p 3000:3000 \
+  -e MONGODB_URI="mongodb://your-mongo-uri" \
+  worthwise-server
+```
+
+### Environment Variables
+
+```bash
+# Server
 NODE_ENV=production
 PORT=3000
+
+# MongoDB
 MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/worthwise
-API_KEY_SECRET=<generate-secure-random-string>
+DATABASE_NAME=worthwise
+
+# Security (generate with: openssl rand -hex 32)
+API_KEY_SECRET=<your-secure-random-string>
+
+# Rate Limiting
 RATE_LIMIT_MAX=100
 RATE_LIMIT_WINDOW=60000
 ```

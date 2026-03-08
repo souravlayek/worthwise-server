@@ -1,0 +1,15 @@
+node_modules
+bun.lockb
+.git
+.gitignore
+*.md
+.env
+.env.*
+!.env.example
+dist
+coverage
+.vscode
+.idea
+*.log
+npm-debug.log*
+.DS_Store

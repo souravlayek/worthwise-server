@@ -7,6 +7,7 @@ import { syncRoutes } from './routes/sync';
 import { connectToDatabase, closeDatabase } from './types';
 import { rateLimitMiddleware } from './middleware/rate-limit';
 import { detailedLogger } from './middleware/logger';
+import { authMiddleware } from './middleware/auth';
 
 // Create Hono app
 const app = new Hono();
@@ -45,6 +46,7 @@ api.route('/auth', authRoutes);
 
 // Sync routes (with rate limiting)
 api.use('/sync/*', rateLimitMiddleware(RATE_LIMIT_MAX, RATE_LIMIT_WINDOW));
+api.use('/sync/*', authMiddleware);
 api.route('/sync', syncRoutes);
 
 // Mount API routes

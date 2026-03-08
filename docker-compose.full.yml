@@ -1,0 +1,56 @@
+# Worthwise Server - Full Stack (with MongoDB)
+# Use this for self-contained deployment with MongoDB
+# Run: docker-compose -f docker-compose.full.yml up
+
+services:
+  worthwise-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: worthwise-server
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - MONGODB_URI=mongodb://mongo:27017/worthwise
+      - DATABASE_NAME=worthwise
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - worthwise-network
+
+  mongo:
+    image: mongo:7
+    container_name: worthwise-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=worthwise
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - worthwise-network
+
+volumes:
+  mongo-data:
+    driver: local
+
+networks:
+  worthwise-network:
+    driver: bridge

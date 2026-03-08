@@ -6,8 +6,8 @@ const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
 // Rate limit middleware
 export function rateLimitMiddleware(maxRequests: number = 100, windowMs: number = 60000) {
   return async (c: Context, next: Next) => {
-    const deviceId = c.get('deviceId') || c.req.header('X-API-Key') || c.req.header('CF-Connecting-IP') || 'unknown';
-    const key = `ratelimit:${deviceId}`;
+    const accessCode = c.get('accessCode') || c.req.header('X-API-Key') || c.req.header('CF-Connecting-IP') || 'unknown';
+    const key = `ratelimit:${accessCode}`;
     const now = Date.now();
 
     let record = rateLimitStore.get(key);

@@ -1,3 +1,4 @@
+
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { validateApiKey, registerDevice } from '../db/operations';
@@ -5,40 +6,41 @@ import { validateApiKey, registerDevice } from '../db/operations';
 export const authRoutes = new Hono();
 
 // Request validation schemas
-const validateApiKeySchema = z.object({
-  apiKey: z.string().min(1, 'API key is required'),
-});
 
 const registerDeviceSchema = z.object({
-  deviceId: z.string().min(1, 'Device ID is required'),
-  apiKey: z.string().min(8, 'API key must be at least 8 characters'),
-  name: z.string().optional(),
+  accessCode: z.string().min(1, 'Access code is required'),
 });
 
-// POST /api/auth/validate - Validate API key
+// POST /api/auth/validate - Validate API key with access code from header
 authRoutes.post('/validate', async (c) => {
   try {
-    const body = await c.req.json();
-    const result = validateApiKeySchema.safeParse(body);
-
-    if (!result.success) {
+    const apiKey = c.req.header('X-API-Key');
+    const deviceId = c.req.header('X-Device-Id');
+    const accessCode = c.req.header('X-Access-Code');
+    if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
+         return c.json(
+        { valid: false, message: 'Missing X-API-Key header' },
+        400
+      );
+    }
+    if (!deviceId) {
       return c.json(
-        { error: 'Invalid request', message: result.error.errors[0].message },
+        { valid: false, message: 'Missing X-Device-Id header' },
         400
       );
     }
 
-    const { apiKey } = result.data;
-    const authResult = await validateApiKey(apiKey);
-    console.log({
-      body: body,
-      valid: authResult.valid,
-      deviceId: authResult.deviceId,
-      message: authResult.message,
-    })
+    if (!accessCode) {
+      return c.json(
+        { valid: false, message: 'Missing X-Access-Code header' },
+        400
+      );
+    }
+
+    const authResult = await validateApiKey(apiKey, deviceId, accessCode.toUpperCase());
     return c.json({
       valid: authResult.valid,
-      deviceId: authResult.deviceId,
+      accessCode: authResult.accessCode,
       message: authResult.message,
     });
   } catch (error: any) {
@@ -49,25 +51,40 @@ authRoutes.post('/validate', async (c) => {
   }
 });
 
-// POST /api/auth/register - Register new device
+// POST /api/auth/register - Register access code
 authRoutes.post('/register', async (c) => {
   try {
     const body = await c.req.json();
     const result = registerDeviceSchema.safeParse(body);
 
     if (!result.success) {
-      console.log(result, body)
       return c.json(
         { error: 'Invalid request', message: result.error.errors[0].message },
         400
       );
     }
 
-    const { deviceId, apiKey, name } = result.data;
-    const registerResult = await registerDevice(deviceId, apiKey, name);
+    const { accessCode } = result.data;
+    const deviceId = c.req.header('X-Device-Id');
+    const apiKey = c.req.header('X-API-Key');
+
+    if (!deviceId) {
+      return c.json(
+        { error: 'Missing device ID', message: 'X-Device-Id header is required' },
+        400
+      );
+    }
+
+    if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
+      return c.json(
+        { error: 'Missing/Invalid API key', message: 'X-API-Key header is required' },
+        400
+      );
+    }
+
+    const registerResult = await registerDevice(deviceId, accessCode.toUpperCase(), apiKey);
 
     if (!registerResult.success) {
-      console.log(registerResult)
       return c.json(
         { error: 'Registration failed', message: registerResult.message },
         400
@@ -78,6 +95,7 @@ authRoutes.post('/register', async (c) => {
       success: true,
       message: 'Device registered successfully',
       deviceId,
+      accessCode: accessCode.toUpperCase(),
     });
   } catch (error: any) {
     return c.json(

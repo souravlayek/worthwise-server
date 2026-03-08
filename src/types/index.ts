@@ -46,6 +46,7 @@ export async function connectToDatabase(uri: string): Promise<void> {
   }
 
   try {
+    console.log("MONGO URI", uri)
     client = new MongoClient(uri);
     await client.connect();
     db = client.db(process.env.DATABASE_NAME);
@@ -82,6 +83,7 @@ export async function closeDatabase(): Promise<void> {
 export interface DeviceDocument {
   _id: string;
   deviceId: string;
+  accessCode: string;
   apiKeyHash: string;
   name?: string;
   lastSyncTime?: Date;
@@ -92,7 +94,7 @@ export interface DeviceDocument {
 // Sync log document type
 export interface SyncLogDocument {
   _id?: ObjectId;
-  deviceId: string;
+  accessCode: string;
   operation: 'push' | 'pull' | 'full';
   entityType?: string;
   entityId?: string;
@@ -100,4 +102,37 @@ export interface SyncLogDocument {
   success: boolean;
   error?: string;
   changesCount?: number;
+}
+
+// Sync change type
+export interface SyncChange {
+  deviceId: string;
+  entityType: 'transaction' | 'account' | 'category' | 'budget' | 'budgetItem' | 'project' | 'emi';
+  entityId: string;
+  operation: 'create' | 'update' | 'delete';
+  payload: Record<string, any>;
+  timestamp: number;
+}
+
+// Sync request/response types
+export interface SyncRequest {
+  deviceId: string;
+  accessCode: string;
+  lastSyncTime: number | null;
+  changes: SyncChange[];
+}
+
+export interface SyncResponse {
+  success: boolean;
+  lastSyncTime: number;
+  changes: SyncChange[];
+  errors: string[];
+}
+
+// Extend Hono context types
+declare module 'hono' {
+  interface ContextVariableMap {
+    accessCode: string;
+    deviceId: string;
+  }
 }

@@ -1,0 +1,274 @@
+{
+  "info": {
+    "name": "Worthwise API",
+    "description": "Cloud sync backend API for Worthwise",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deviceId",
+      "value": "device_001",
+      "type": "string"
+    },
+    {
+      "key": "accessCode",
+      "value": "ABC123",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Device",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const response = pm.response.json();",
+                  "    pm.collectionVariables.set('accessCode', response.accessCode);",
+                  "    pm.collectionVariables.set('deviceId', response.deviceId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accessCode\": \"{{accessCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            }
+          }
+        },
+        {
+          "name": "Validate Device",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              },
+              {
+                "key": "X-Access-Code",
+                "value": "{{accessCode}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"apiKey\": \"{{apiKey}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/validate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "validate"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sync",
+      "item": [
+        {
+          "name": "Sync - Full Bidirectional",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              },
+              {
+                "key": "X-Access-Code",
+                "value": "{{accessCode}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastSyncTime\": null,\n  \"changes\": [\n    {\n      \"deviceId\": \"{{deviceId}}\",\n      \"entityType\": \"transaction\",\n      \"entityId\": \"txn_001\",\n      \"operation\": \"create\",\n      \"payload\": {\n        \"amount\": 100.50,\n        \"description\": \"Test transaction\",\n        \"date\": \"2024-01-15T10:30:00Z\"\n      },\n      \"timestamp\": {{timestamp}}\n    },\n    {\n      \"deviceId\": \"{{deviceId}}\",\n      \"entityType\": \"account\",\n      \"entityId\": \"acc_001\",\n      \"operation\": \"create\",\n      \"payload\": {\n        \"name\": \"Savings Account\",\n        \"balance\": 5000.00,\n        \"type\": \"savings\"\n      },\n      \"timestamp\": {{timestamp}}\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sync",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sync"]
+            }
+          }
+        },
+        {
+          "name": "Sync - With Last Sync Time",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              },
+              {
+                "key": "X-Access-Code",
+                "value": "{{accessCode}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastSyncTime\": 1704067200000,\n  \"changes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sync",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sync"]
+            }
+          }
+        },
+        {
+          "name": "Sync - Update Entity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              },
+              {
+                "key": "X-Access-Code",
+                "value": "{{accessCode}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastSyncTime\": null,\n  \"changes\": [\n    {\n      \"deviceId\": \"{{deviceId}}\",\n      \"entityType\": \"transaction\",\n      \"entityId\": \"txn_001\",\n      \"operation\": \"update\",\n      \"payload\": {\n        \"amount\": 150.75,\n        \"description\": \"Updated transaction\"\n      },\n      \"timestamp\": {{timestamp}}\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sync",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sync"]
+            }
+          }
+        },
+        {
+          "name": "Sync - Delete Entity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "X-Device-Id",
+                "value": "{{deviceId}}"
+              },
+              {
+                "key": "X-Access-Code",
+                "value": "{{accessCode}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lastSyncTime\": null,\n  \"changes\": [\n    {\n      \"deviceId\": \"{{deviceId}}\",\n      \"entityType\": \"transaction\",\n      \"entityId\": \"txn_001\",\n      \"operation\": \"delete\",\n      \"payload\": {},\n      \"timestamp\": {{timestamp}}\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sync",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sync"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

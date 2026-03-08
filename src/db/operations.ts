@@ -1,18 +1,10 @@
 import { ObjectId } from 'mongodb';
-import { getDb, getCollectionName, type SyncLogDocument } from '../types';
-
-// Sync operation payload type
-export interface SyncChange {
-  entityType: string;
-  entityId: string;
-  operation: 'create' | 'update' | 'delete';
-  payload: Record<string, any>;
-  timestamp: number;
-}
+import { getDb, getCollectionName, type SyncLogDocument, type SyncChange } from '../types';
 
 // Push changes to database
 export async function pushChanges(
   deviceId: string,
+  accessCode: string,
   changes: SyncChange[]
 ): Promise<{ success: boolean; pushedCount: number; errors: string[] }> {
   const db = getDb();
@@ -23,12 +15,12 @@ export async function pushChanges(
     try {
       const collectionName = getCollectionName(change.entityType);
       const collection = db.collection(collectionName);
-
       switch (change.operation) {
         case 'create':
           await collection.insertOne({
             _id: change.entityId,
             deviceId,
+            accessCode,
             ...change.payload,
             updatedAt: new Date(),
             createdAt: new Date(),
@@ -38,7 +30,7 @@ export async function pushChanges(
 
         case 'update':
           await collection.updateOne(
-            { _id: change.entityId },
+            { _id: change.entityId,accessCode },
             {
               $set: {
                 ...change.payload,
@@ -52,14 +44,14 @@ export async function pushChanges(
           break;
 
         case 'delete':
-          await collection.deleteOne({ _id: change.entityId });
+          await collection.deleteOne({ _id: change.entityId, deviceId });
           pushedCount++;
           break;
       }
 
       // Log successful operation
       await logSyncOperation({
-        deviceId,
+        accessCode,
         operation: 'push',
         entityType: change.entityType,
         entityId: change.entityId,
@@ -69,10 +61,10 @@ export async function pushChanges(
       });
     } catch (error: any) {
       errors.push(`Failed to ${change.operation} ${change.entityType}/${change.entityId}: ${error.message}`);
-      
+
       // Log failed operation
       await logSyncOperation({
-        deviceId,
+        accessCode,
         operation: 'push',
         entityType: change.entityType,
         entityId: change.entityId,
@@ -85,7 +77,7 @@ export async function pushChanges(
 
   // Update device last sync time
   await db.collection('devices').updateOne(
-    { deviceId },
+    { deviceId, accessCode },
     { $set: { lastSyncTime: new Date(), updatedAt: new Date() } },
     { upsert: true }
   );
@@ -100,36 +92,43 @@ export async function pushChanges(
 // Pull changes from database since a timestamp
 export async function pullChanges(
   deviceId: string,
-  since?: number
+  accessCode: string,
+  since?: number,
+  excludeSelf: boolean = true
 ): Promise<{ lastSyncTime: Date; changes: SyncChange[] }> {
   const db = getDb();
   const sinceDate = since ? new Date(since) : new Date(0);
   const changes: SyncChange[] = [];
 
   // Get all collections to check for changes
-  const entityTypes = ['transaction', 'account', 'category', 'budget', 'project', 'emi'];
+  const entityTypes = ['transaction', 'account', 'category', 'budget', 'budgetItem', 'project', 'emi'];
 
   for (const entityType of entityTypes) {
     try {
       const collectionName = getCollectionName(entityType);
       const collection = db.collection(collectionName);
+      // Build query
+      const query: any = {
+        updatedAt: { $gt: sinceDate },
+        accessCode: { $eq: accessCode },
+      };
+
+      // Optionally exclude changes from the same device
+      if (excludeSelf) {
+        query.deviceId = { $ne: deviceId };
+      }
 
       // Find documents updated since the last sync
-      const documents = await collection
-        .find({
-          updatedAt: { $gt: sinceDate },
-          deviceId: { $ne: deviceId }, // Exclude changes from this device
-        })
-        .toArray();
+      const documents = await collection.find(query).toArray();
 
       for (const doc of documents) {
-        const { _id, deviceId: docDeviceId, createdAt, updatedAt, ...payload } = doc;
-        
+        const { _id, deviceId: docDeviceId, accessCode: docAccessCode, createdAt, updatedAt, ...payload } = doc;
         changes.push({
-          entityType,
+          deviceId: docDeviceId,
+          entityType: entityType as SyncChange['entityType'],
           entityId: _id as string,
-          operation: 'update', // Could be create or update, treat as update
-          payload,
+          operation: 'update',
+          payload: {...payload, createdAt:createdAt.getTime(), updatedAt: updatedAt.getTime() },
           timestamp: updatedAt.getTime(),
         });
       }
@@ -150,6 +149,7 @@ export async function pullChanges(
 // Full sync operation (push and pull)
 export async function fullSync(
   deviceId: string,
+  accessCode: string,
   changes: SyncChange[],
   lastSyncTime?: number
 ): Promise<{
@@ -160,14 +160,14 @@ export async function fullSync(
   errors: string[];
 }> {
   // Push changes first
-  const pushResult = await pushChanges(deviceId, changes);
+  const pushResult = await pushChanges(deviceId, accessCode, changes);
 
   // Then pull changes from other devices
-  const pullResult = await pullChanges(deviceId, lastSyncTime);
+  const pullResult = await pullChanges(deviceId, accessCode, lastSyncTime);
 
   // Log the full sync operation
   await logSyncOperation({
-    deviceId,
+    accessCode,
     operation: 'full',
     timestamp: new Date(),
     success: pushResult.success,
@@ -196,28 +196,38 @@ export async function logSyncOperation(log: SyncLogDocument): Promise<void> {
 
 // Validate API key
 export async function validateApiKey(
-  apiKey: string
-): Promise<{ valid: boolean; deviceId?: string; message?: string }> {
+  apiKey: string,
+  deviceId: string,
+  accessCode: string
+): Promise<{ valid: boolean; accessCode?: string; message?: string }> {
   const db = getDb();
   const bcrypt = await import('bcrypt');
 
   try {
-    // Find device by API key hash
-    const devices = await db.collection('devices').find({}).toArray();
-    
-    for (const device of devices) {
-      const match = await bcrypt.compare(apiKey, device.apiKeyHash);
-      if (match) {
-        return {
-          valid: true,
-          deviceId: device.deviceId,
-        };
-      }
+    // Find device by API key, deviceId and access code
+    const device = await db.collection('devices').findOne({
+      deviceId,
+      accessCode: accessCode.toUpperCase()
+    });
+
+    if (!device) {
+      return {
+        valid: false,
+        message: 'Device not found for this access code',
+      };
+    }
+
+    const match = await bcrypt.compare(apiKey, device.apiKeyHash);
+    if (match) {
+      return {
+        valid: true,
+        accessCode: device.accessCode,
+      };
     }
 
     return {
       valid: false,
-      message: 'Invalid API key',
+      message: 'Invalid API key for this device',
     };
   } catch (error: any) {
     return {
@@ -226,10 +236,10 @@ export async function validateApiKey(
     };
   }
 }
-
 // Register new device with API key
 export async function registerDevice(
   deviceId: string,
+  accessCode: string,
   apiKey: string,
   name?: string
 ): Promise<{ success: boolean; message?: string }> {
@@ -237,12 +247,16 @@ export async function registerDevice(
   const bcrypt = await import('bcrypt');
 
   try {
-    // Check if device already exists
-    const existing = await db.collection('devices').findOne({ deviceId });
+    // Check if device with this deviceId already exists
+    const existing = await db.collection('devices').findOne({
+      deviceId,
+      accessCode: accessCode.toUpperCase()
+    });
+
     if (existing) {
       return {
         success: false,
-        message: 'Device already registered',
+        message: 'Device already registered with this access code',
       };
     }
 
@@ -253,8 +267,9 @@ export async function registerDevice(
     await db.collection('devices').insertOne({
       _id: new ObjectId().toString(),
       deviceId,
+      accessCode: accessCode.toUpperCase(),
       apiKeyHash,
-      name,
+      name: name || 'Worthwise Mobile',
       createdAt: new Date(),
       updatedAt: new Date(),
     });

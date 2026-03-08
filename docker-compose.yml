@@ -1,0 +1,42 @@
+# Worthwise Server - Docker Compose
+# Two approaches available:
+#
+# Approach 1: External MongoDB (docker-compose.yml)
+#   - Use when you have existing MongoDB (local, Atlas, etc.)
+#   - Run: docker-compose -f docker-compose.yml up
+#
+# Approach 2: Full Stack with MongoDB (docker-compose.full.yml)
+#   - Use for self-contained deployment
+#   - Run: docker-compose -f docker-compose.full.yml up
+
+services:
+  worthwise-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: worthwise-server
+    ports:
+      - "3010:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - MONGODB_URI=${MONGODB_URI}
+      - DATABASE_NAME=${DATABASE_NAME:-worthwise}
+      - API_KEY_SECRET=${API_KEY_SECRET}
+      - RATE_LIMIT_MAX=100
+      - RATE_LIMIT_WINDOW=60000
+    env_file:
+      - .env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - worthwise-network
+
+networks:
+  worthwise-network:
+    driver: bridge
