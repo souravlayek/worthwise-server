@@ -123,12 +123,13 @@ export async function pullChanges(
 
       for (const doc of documents) {
         const { _id, deviceId: docDeviceId, accessCode: docAccessCode, createdAt, updatedAt, ...payload } = doc;
+        console.log(`CreatedAt: ${new Date(createdAt).toISOString()}, UpdatedAt: ${updatedAt}, Since: ${sinceDate.toISOString()}`);
         changes.push({
           deviceId: docDeviceId,
           entityType: entityType as SyncChange['entityType'],
           entityId: _id as string,
           operation: 'update',
-          payload: {...payload, createdAt:createdAt.getTime(), updatedAt: updatedAt.getTime() },
+          payload: {...payload, createdAt:new Date(createdAt).getTime(), updatedAt: updatedAt.getTime() },
           timestamp: updatedAt.getTime(),
         });
       }
@@ -159,12 +160,17 @@ export async function fullSync(
   pushedCount: number;
   errors: string[];
 }> {
+  console.log(`Starting full sync for device ${deviceId} with access code ${accessCode}`);
+  console.log(`Last sync time: ${lastSyncTime ? new Date(lastSyncTime).toISOString() : 'never'}`);
+  // Snapshot server time BEFORE push so pulled changes don't include what we just wrote
+  const pullSince = new Date(lastSyncTime ?? 0);
+
   // Push changes first
   const pushResult = await pushChanges(deviceId, accessCode, changes);
 
-  // Then pull changes from other devices
-  const pullResult = await pullChanges(deviceId, accessCode, lastSyncTime);
-
+  // Pull only changes that existed before this push started
+  const pullResult = await pullChanges(deviceId, accessCode, pullSince.getTime());
+  console.log(`Pulled ${pullResult.changes.length} changes since ${pullSince.toISOString()}`);
   // Log the full sync operation
   await logSyncOperation({
     accessCode,
@@ -252,7 +258,7 @@ export async function registerDevice(
       deviceId,
       accessCode: accessCode.toUpperCase()
     });
-
+    console.log("EXISTING", existing)
     if (existing) {
       return {
         success: false,
@@ -273,11 +279,12 @@ export async function registerDevice(
       createdAt: new Date(),
       updatedAt: new Date(),
     });
-
+    console.log("DB Write Success")
     return {
       success: true,
     };
   } catch (error: any) {
+    console.error("DB Write Error:", error)
     return {
       success: false,
       message: error.message,

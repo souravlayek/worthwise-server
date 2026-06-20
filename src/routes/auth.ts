@@ -14,25 +14,25 @@ const registerDeviceSchema = z.object({
 // POST /api/auth/validate - Validate API key with access code from header
 authRoutes.post('/validate', async (c) => {
   try {
-    const apiKey = c.req.header('X-API-Key');
-    const deviceId = c.req.header('X-Device-Id');
-    const accessCode = c.req.header('X-Access-Code');
+    const apiKey = c.req.header('x-api-key');
+    const deviceId = c.req.header('x-device-id');
+    const accessCode = c.req.header('x-access-code');
     if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
          return c.json(
-        { valid: false, message: 'Missing X-API-Key header' },
+        { valid: false, message: 'Missing x-api-key header' },
         400
       );
     }
     if (!deviceId) {
       return c.json(
-        { valid: false, message: 'Missing X-Device-Id header' },
+        { valid: false, message: 'Missing x-device-id header' },
         400
       );
     }
 
     if (!accessCode) {
       return c.json(
-        { valid: false, message: 'Missing X-Access-Code header' },
+        { valid: false, message: 'Missing x-access-code header' },
         400
       );
     }
