@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { fullSync } from '../db/operations';
+import { ENTITY_TYPES } from '../types';
 
 export const syncRoutes = new Hono();
 
 // Request validation schema for sync change
 const syncChangeSchema = z.object({
   deviceId: z.string().min(1, 'Device ID is required'),
-  entityType: z.enum(['transaction', 'account', 'category', 'budget', 'budgetItem', 'project', 'emi']),
+  entityType: z.enum(ENTITY_TYPES),
   entityId: z.string().min(1, 'Entity ID is required'),
   operation: z.enum(['create', 'update', 'delete']),
   payload: z.record(z.any()),

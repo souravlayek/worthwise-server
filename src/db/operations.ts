@@ -1,5 +1,11 @@
 import { ObjectId } from 'mongodb';
-import { getDb, getCollectionName, type SyncLogDocument, type SyncChange } from '../types';
+import {
+  getDb,
+  getCollectionName,
+  ENTITY_TYPES,
+  type SyncLogDocument,
+  type SyncChange,
+} from '../types';
 
 // Push changes to database
 export async function pushChanges(
@@ -101,9 +107,7 @@ export async function pullChanges(
   const changes: SyncChange[] = [];
 
   // Get all collections to check for changes
-  const entityTypes = ['transaction', 'account', 'category', 'budget', 'budgetItem', 'project', 'emi'];
-
-  for (const entityType of entityTypes) {
+  for (const entityType of ENTITY_TYPES) {
     try {
       const collectionName = getCollectionName(entityType);
       const collection = db.collection(collectionName);

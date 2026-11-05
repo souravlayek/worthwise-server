@@ -13,9 +13,27 @@ export const COLLECTIONS = {
   BUDGET_ITEMS: 'budget_items',
   PROJECTS: 'projects',
   EMIS: 'emis',
+  PIGGY_BANKS: 'piggy_banks',
+  SUBSCRIPTIONS: 'subscriptions',
   DEVICES: 'devices',
   SYNC_LOGS: 'sync_logs',
 } as const;
+
+// Entity types the server can store. Clients read this from /health and only
+// send the types listed, so a newer app keeps working against an older server.
+export const ENTITY_TYPES = [
+  'transaction',
+  'account',
+  'category',
+  'budget',
+  'budgetItem',
+  'project',
+  'emi',
+  'piggyBank',
+  'subscription',
+] as const;
+
+export type EntityType = (typeof ENTITY_TYPES)[number];
 
 // Get collection name by entity type
 export function getCollectionName(entityType: string): string {
@@ -34,6 +52,10 @@ export function getCollectionName(entityType: string): string {
       return COLLECTIONS.PROJECTS;
     case 'emi':
       return COLLECTIONS.EMIS;
+    case 'piggyBank':
+      return COLLECTIONS.PIGGY_BANKS;
+    case 'subscription':
+      return COLLECTIONS.SUBSCRIPTIONS;
     default:
       throw new Error(`Unknown entity type: ${entityType}`);
   }
@@ -107,7 +129,7 @@ export interface SyncLogDocument {
 // Sync change type
 export interface SyncChange {
   deviceId: string;
-  entityType: 'transaction' | 'account' | 'category' | 'budget' | 'budgetItem' | 'project' | 'emi';
+  entityType: EntityType;
   entityId: string;
   operation: 'create' | 'update' | 'delete';
   payload: Record<string, any>;
