@@ -98,6 +98,8 @@ claude mcp add --scope local --transport http worthwise https://your-server/api/
   --header "X-Access-Code: YOURCODE"
 ```
 
+If your client won't send `X-Device-Id`, use `X-Tenant-Id` with the same value; the server treats them as the same header.
+
 For other clients, see [manual setup](docs/MCP_GUIDE.md#manual-setup).
 
 Then ask things like *"what did I spend on shopping this month?"* or *"add shirt 300 from SBI under shopping"*.

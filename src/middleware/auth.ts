@@ -2,10 +2,18 @@
 import { Context, Next } from 'hono';
 import { validateApiKey } from '../db/operations';
 
+// Device ID header. X-Tenant-Id is accepted as an alias for clients that
+// can't send X-Device-Id; X-Device-Id wins if both are present.
+export const DEVICE_ID_HEADER_MESSAGE = 'X-Device-Id (or X-Tenant-Id) header is required';
+
+export function getDeviceId(c: Context): string | undefined {
+  return c.req.header('X-Device-Id') || c.req.header('X-Tenant-Id') || undefined;
+}
+
 // Auth middleware - validates API key and access code from headers
 export async function authMiddleware(c: Context, next: Next) {
   const apiKey = c.req.header('X-API-Key');
-  const deviceId = c.req.header('X-Device-Id');
+  const deviceId = getDeviceId(c);
   const accessCode = c.req.header('X-Access-Code');
 
   if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
@@ -17,7 +25,7 @@ export async function authMiddleware(c: Context, next: Next) {
 
   if (!deviceId) {
     return c.json(
-      { error: 'Missing device ID', message: 'X-Device-Id header is required' },
+      { error: 'Missing device ID', message: DEVICE_ID_HEADER_MESSAGE },
       401
     );
   }
@@ -48,7 +56,7 @@ export async function authMiddleware(c: Context, next: Next) {
 // Optional auth middleware - doesn't fail if API key is missing/invalid
 export async function optionalAuthMiddleware(c: Context, next: Next) {
   const apiKey = c.req.header('X-API-Key');
-  const deviceId = c.req.header('X-Device-Id');
+  const deviceId = getDeviceId(c);
   const accessCode = c.req.header('X-Access-Code');
 
   if (apiKey && deviceId && accessCode) {

@@ -2,6 +2,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { validateApiKey, registerDevice } from '../db/operations';
+import { getDeviceId, DEVICE_ID_HEADER_MESSAGE } from '../middleware/auth';
 
 export const authRoutes = new Hono();
 
@@ -15,7 +16,7 @@ const registerDeviceSchema = z.object({
 authRoutes.post('/validate', async (c) => {
   try {
     const apiKey = c.req.header('x-api-key');
-    const deviceId = c.req.header('x-device-id');
+    const deviceId = getDeviceId(c);
     const accessCode = c.req.header('x-access-code');
     if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
          return c.json(
@@ -25,7 +26,7 @@ authRoutes.post('/validate', async (c) => {
     }
     if (!deviceId) {
       return c.json(
-        { valid: false, message: 'Missing x-device-id header' },
+        { valid: false, message: 'Missing x-device-id (or x-tenant-id) header' },
         400
       );
     }
@@ -65,12 +66,12 @@ authRoutes.post('/register', async (c) => {
     }
 
     const { accessCode } = result.data;
-    const deviceId = c.req.header('X-Device-Id');
+    const deviceId = getDeviceId(c);
     const apiKey = c.req.header('X-API-Key');
 
     if (!deviceId) {
       return c.json(
-        { error: 'Missing device ID', message: 'X-Device-Id header is required' },
+        { error: 'Missing device ID', message: DEVICE_ID_HEADER_MESSAGE },
         400
       );
     }
