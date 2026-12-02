@@ -4,6 +4,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { healthRoutes } from './routes/health';
 import { authRoutes } from './routes/auth';
 import { syncRoutes } from './routes/sync';
+import { mcpRoutes } from './routes/mcp';
 import { connectToDatabase, closeDatabase } from './types';
 import { rateLimitMiddleware } from './middleware/rate-limit';
 import { detailedLogger } from './middleware/logger';
@@ -48,6 +49,11 @@ api.route('/auth', authRoutes);
 api.use('/sync/*', rateLimitMiddleware(RATE_LIMIT_MAX, RATE_LIMIT_WINDOW));
 api.use('/sync/*', authMiddleware);
 api.route('/sync', syncRoutes);
+
+// MCP endpoint (same auth headers as sync)
+api.use('/mcp', rateLimitMiddleware(RATE_LIMIT_MAX, RATE_LIMIT_WINDOW));
+api.use('/mcp', authMiddleware);
+api.route('/mcp', mcpRoutes);
 
 // Mount API routes
 app.route('/api', api);
