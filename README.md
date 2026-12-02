@@ -32,6 +32,7 @@ cp .env.example .env
 | `RATE_LIMIT_MAX` | Max requests per window | `100` |
 | `RATE_LIMIT_WINDOW` | Rate limit window (ms) | `60000` |
 | `LOG_LEVEL` | Log level (`info`, `debug`) | `info` |
+| `TZ` | Time zone for budget months (MCP) | system |
 
 **Generate secure API key:**
 ```bash
@@ -55,6 +56,57 @@ bun run start
 ## API Endpoints
 
 Use this [Postman Collection](./Worthwise%20API.postman_collection.json) for testing all endpoints.
+
+## MCP Endpoint (AI assistant access)
+
+`/api/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant such as Claude can read and change your synced data. It speaks Streamable HTTP and is stateless: the auth headers are checked on every request.
+
+> 📘 **[MCP setup guide](docs/MCP_GUIDE.md)**: a copy-paste prompt that lets an AI coding assistant connect itself, plus manual steps for Claude Code, Cursor, VS Code, Claude Desktop and other clients, and troubleshooting.
+
+### Tools
+
+| Tool | Description |
+|------|-------------|
+| `list_accounts` | Accounts with IDs and balances |
+| `list_categories` | Categories with this month's budget (planned and spent) |
+| `get_transactions` | Newest first; filter by id, date range, type, account, category, purpose text |
+| `add_transaction` | Adds an income, expense, transfer or EMI and updates account balances. An expense can take a `category` |
+| `edit_transaction` | Changes only the given fields; balances and budgets are corrected for the difference. `category: ""` removes the category |
+
+Writes behave like the app's own add form:
+
+- **Balances:** the paying account goes down (up for income); for transfers and EMIs the receiving account goes up, including `investedAmount` for investment accounts.
+- **Categories:** a category links the expense to that category's budget item for the transaction's month and adds to its spent amount. If the category has no budget that month, the call fails with a message saying so, and nothing is written.
+- **Sync:** documents keep the app's sync shape, so phones pull the transaction, the new balances and the budget on their next sync.
+
+Not supported yet: deleting transactions, splitting across accounts, and linking projects, goals or EMI records. Edits can't change the amount or account of a split transaction.
+
+### Setup
+
+**Fastest:** paste the [setup prompt](docs/MCP_GUIDE.md#quick-setup-with-a-prompt) into Claude Code, Cursor or VS Code's agent mode. It asks for your server URL, API key and access code, then does the rest.
+
+**Manual, Claude Code example.** First register a device ID for the assistant, so your phones pull its changes (sync skips a device's own writes). Then add the server:
+
+```bash
+curl -X POST https://your-server/api/auth/register \
+  -H "X-API-Key: $API_KEY_SECRET" -H "X-Device-Id: claude-mcp" \
+  -H "Content-Type: application/json" -d '{"accessCode":"YOURCODE"}'
+
+claude mcp add --scope local --transport http worthwise https://your-server/api/mcp \
+  --header "X-API-Key: $API_KEY_SECRET" \
+  --header "X-Device-Id: claude-mcp" \
+  --header "X-Access-Code: YOURCODE"
+```
+
+For other clients, see [manual setup](docs/MCP_GUIDE.md#manual-setup).
+
+Then ask things like *"what did I spend on shopping this month?"* or *"add shirt 300 from SBI under shopping"*.
+
+### Notes
+
+- Amounts are given in major units (`100.50`) and stored as paise (`10050`).
+- Budget months use the server's time zone. Set `TZ` to your users' zone (e.g. `TZ=Asia/Kolkata`), especially in Docker, which defaults to UTC.
+- If the database is reset, register the device again (see Setup), otherwise calls fail with `Device not found for this access code`.
 
 ## Deployment
 
