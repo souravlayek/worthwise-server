@@ -54,7 +54,14 @@ X-Device-Id: <device ID for the assistant>
 X-Access-Code: <access code>
 ```
 
-> **Client rejects `X-Device-Id`?** Send the same value as `X-Tenant-Id` instead. The server treats the two as the same header (if both are sent, `X-Device-Id` wins). This works for every endpoint, including `/api/auth/register`.
+> **Client rejects a header name?** The server accepts aliases on every endpoint, including `/api/auth/register`:
+>
+> | Header | Alias |
+> |---|---|
+> | `X-Device-Id` | `X-Tenant-Id` |
+> | `X-Access-Code` | `X-Access-Token` |
+>
+> Send the same value under the alias. If both names are sent, the original wins.
 
 ---
 
@@ -250,7 +257,7 @@ Use these settings:
 |---|---|
 | Transport | Streamable HTTP (sometimes called "HTTP"; not SSE, not stdio) |
 | URL | `<server URL>/api/mcp` |
-| Headers | `X-API-Key`, `X-Device-Id` (or `X-Tenant-Id`), `X-Access-Code` |
+| Headers | `X-API-Key`, `X-Device-Id` (or `X-Tenant-Id`), `X-Access-Code` (or `X-Access-Token`) |
 | Auth | None beyond the headers (no OAuth) |
 
 If the client can't send custom headers, use `mcp-remote` as shown for Claude Desktop.
@@ -309,7 +316,7 @@ Amounts are sent in normal currency units (`250.50`) and returned in paise (`250
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Client says `X-Device-Id` is not a valid header | Some clients block that header name | Use `X-Tenant-Id` with the same value |
+| Client says `X-Device-Id` or `X-Access-Code` is not a valid header | Some clients block those header names | Use `X-Tenant-Id` or `X-Access-Token` with the same value |
 | `401` with `Device not found for this access code` | The assistant's device ID isn't registered for this access code (or the database was reset) | Run [step 2](#2-register-a-device-for-the-assistant) again |
 | `401` with `Missing/Invalid API key` | Wrong or missing `X-API-Key` | Copy `API_KEY_SECRET` from the server's `.env` exactly |
 | `401` with `Missing access code` / `Missing device ID` | A header is missing | Check all three headers are set |

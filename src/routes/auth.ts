@@ -2,7 +2,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { validateApiKey, registerDevice } from '../db/operations';
-import { getDeviceId, DEVICE_ID_HEADER_MESSAGE } from '../middleware/auth';
+import { getDeviceId, getAccessCode, DEVICE_ID_HEADER_MESSAGE } from '../middleware/auth';
 
 export const authRoutes = new Hono();
 
@@ -17,7 +17,7 @@ authRoutes.post('/validate', async (c) => {
   try {
     const apiKey = c.req.header('x-api-key');
     const deviceId = getDeviceId(c);
-    const accessCode = c.req.header('x-access-code');
+    const accessCode = getAccessCode(c);
     if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
          return c.json(
         { valid: false, message: 'Missing x-api-key header' },
@@ -33,7 +33,7 @@ authRoutes.post('/validate', async (c) => {
 
     if (!accessCode) {
       return c.json(
-        { valid: false, message: 'Missing x-access-code header' },
+        { valid: false, message: 'Missing x-access-code (or x-access-token) header' },
         400
       );
     }

@@ -10,11 +10,19 @@ export function getDeviceId(c: Context): string | undefined {
   return c.req.header('X-Device-Id') || c.req.header('X-Tenant-Id') || undefined;
 }
 
+// Access code header. X-Access-Token is accepted as an alias;
+// X-Access-Code wins if both are present.
+export const ACCESS_CODE_HEADER_MESSAGE = 'X-Access-Code (or X-Access-Token) header is required';
+
+export function getAccessCode(c: Context): string | undefined {
+  return c.req.header('X-Access-Code') || c.req.header('X-Access-Token') || undefined;
+}
+
 // Auth middleware - validates API key and access code from headers
 export async function authMiddleware(c: Context, next: Next) {
   const apiKey = c.req.header('X-API-Key');
   const deviceId = getDeviceId(c);
-  const accessCode = c.req.header('X-Access-Code');
+  const accessCode = getAccessCode(c);
 
   if (!apiKey || apiKey !== process.env.API_KEY_SECRET) {
     return c.json(
@@ -32,7 +40,7 @@ export async function authMiddleware(c: Context, next: Next) {
 
   if (!accessCode) {
     return c.json(
-      { error: 'Missing access code', message: 'X-Access-Code header is required' },
+      { error: 'Missing access code', message: ACCESS_CODE_HEADER_MESSAGE },
       401
     );
   }
@@ -57,7 +65,7 @@ export async function authMiddleware(c: Context, next: Next) {
 export async function optionalAuthMiddleware(c: Context, next: Next) {
   const apiKey = c.req.header('X-API-Key');
   const deviceId = getDeviceId(c);
-  const accessCode = c.req.header('X-Access-Code');
+  const accessCode = getAccessCode(c);
 
   if (apiKey && deviceId && accessCode) {
     const result = await validateApiKey(apiKey, deviceId, accessCode.toUpperCase());

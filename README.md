@@ -98,7 +98,7 @@ claude mcp add --scope local --transport http worthwise https://your-server/api/
   --header "X-Access-Code: YOURCODE"
 ```
 
-If your client won't send `X-Device-Id`, use `X-Tenant-Id` with the same value; the server treats them as the same header.
+If your client won't send `X-Device-Id` or `X-Access-Code`, use `X-Tenant-Id` or `X-Access-Token` with the same value; the server treats each pair as the same header.
 
 For other clients, see [manual setup](docs/MCP_GUIDE.md#manual-setup).
 
