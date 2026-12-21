@@ -17,6 +17,7 @@ export const COLLECTIONS = {
   SUBSCRIPTIONS: 'subscriptions',
   DEVICES: 'devices',
   SYNC_LOGS: 'sync_logs',
+  DELETIONS: 'deletions',
 } as const;
 
 // Entity types the server can store. Clients read this from /health and only
@@ -111,6 +112,17 @@ export interface DeviceDocument {
   lastSyncTime?: Date;
   createdAt: Date;
   updatedAt: Date;
+}
+
+// Remembers a deleted item so other devices can be told to remove it too.
+export interface DeletionDocument {
+  _id: string; // accessCode:entityType:entityId
+  accessCode: string;
+  deviceId: string;
+  entityType: EntityType;
+  entityId: string;
+  deletedAt: number; // when the user deleted it, by their device's clock
+  updatedAt: Date; // when the server heard about it
 }
 
 // Sync log document type

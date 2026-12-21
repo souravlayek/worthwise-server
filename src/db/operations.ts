@@ -2,9 +2,11 @@ import { ObjectId } from 'mongodb';
 import {
   getDb,
   getCollectionName,
+  COLLECTIONS,
   ENTITY_TYPES,
   type SyncLogDocument,
   type SyncChange,
+  type DeletionDocument,
 } from '../types';
 
 // Push changes to database
@@ -16,11 +18,25 @@ export async function pushChanges(
   const db = getDb();
   const errors: string[] = [];
   let pushedCount = 0;
+  const deletions = db.collection(COLLECTIONS.DELETIONS);
 
   for (const change of changes) {
     try {
       const collectionName = getCollectionName(change.entityType);
       const collection = db.collection(collectionName);
+      const deletionId = `${accessCode}:${change.entityType}:${change.entityId}`;
+
+      if (change.operation !== 'delete') {
+        const deletion = await deletions.findOne({ _id: deletionId });
+        if (deletion && change.timestamp <= deletion.deletedAt) {
+          // Another device deleted this after the edit was made. Keep it
+          // deleted; the pull below tells this device to remove it.
+          pushedCount++;
+          continue;
+        }
+        if (deletion) await deletions.deleteOne({ _id: deletionId });
+      }
+
       switch (change.operation) {
         case 'create':
           await collection.insertOne({
@@ -50,7 +66,23 @@ export async function pushChanges(
           break;
 
         case 'delete':
-          await collection.deleteOne({ _id: change.entityId, deviceId });
+          // Any device on this access code may delete, not only the last editor.
+          // The record goes first: if the delete then fails, a retry repeats both.
+          await deletions.updateOne(
+            { _id: deletionId },
+            {
+              $set: {
+                accessCode,
+                deviceId,
+                entityType: change.entityType,
+                entityId: change.entityId,
+                deletedAt: change.timestamp,
+                updatedAt: new Date(),
+              },
+            },
+            { upsert: true }
+          );
+          await collection.deleteOne({ _id: change.entityId, accessCode });
           pushedCount++;
           break;
       }
@@ -140,6 +172,26 @@ export async function pullChanges(
     } catch (error: any) {
       console.error(`Error pulling ${entityType}:`, error);
     }
+  }
+
+  // Items other devices deleted since the last sync
+  const deletionQuery: any = { accessCode, updatedAt: { $gt: sinceDate } };
+  if (excludeSelf) {
+    deletionQuery.deviceId = { $ne: deviceId };
+  }
+  const deleted: DeletionDocument[] = await db
+    .collection(COLLECTIONS.DELETIONS)
+    .find(deletionQuery)
+    .toArray();
+  for (const d of deleted) {
+    changes.push({
+      deviceId: d.deviceId,
+      entityType: d.entityType,
+      entityId: d.entityId,
+      operation: 'delete',
+      payload: {},
+      timestamp: d.deletedAt,
+    });
   }
 
   // Get current server time as last sync time
